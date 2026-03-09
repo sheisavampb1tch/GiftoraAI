@@ -4,7 +4,7 @@ export async function POST(request: NextRequest) {
   try {
     const { recipient, occasion, interests, budget } = await request.json();
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
         { error: 'API key not configured' },
@@ -13,7 +13,6 @@ export async function POST(request: NextRequest) {
     }
 
     const prompt = `You are a professional gift recommendation expert. Based on the following information, suggest exactly 5 perfect gift ideas:
-
 Recipient: ${recipient}
 Occasion: ${occasion}
 Interests & Personality: ${interests}
@@ -40,36 +39,23 @@ Example format:
 
 Return ONLY the JSON array, no other text.`;
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: prompt,
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.9,
-            topK: 40,
-            topP: 0.95,
-            maxOutputTokens: 2048,
-          },
-        }),
-      }
-    );
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.9,
+        max_tokens: 2048,
+      }),
+    });
 
     if (!response.ok) {
       const errorData = await response.text();
-      console.error('Gemini API error:', errorData);
+      console.error('Groq API error:', errorData);
       return NextResponse.json(
         { error: 'Failed to generate gift recommendations' },
         { status: response.status }
@@ -77,7 +63,7 @@ Return ONLY the JSON array, no other text.`;
     }
 
     const data = await response.json();
-    const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const generatedText = data.choices?.[0]?.message?.content;
 
     if (!generatedText) {
       return NextResponse.json(
